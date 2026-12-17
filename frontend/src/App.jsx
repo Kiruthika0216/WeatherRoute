@@ -245,13 +245,13 @@ if (!destinationResponse.ok || destinationData.status !== "success") {
           />
 
           <label>Truck Load Weight (lbs)</label>
-          <input
-            type="number"
-            placeholder="Enter load weight"
-            value={loadWeight}
-            onChange={(e) => setLoadWeight(e.target.value)}
-          />
-
+<input
+  type="text"
+  inputMode="numeric"
+  placeholder="Enter load weight"
+  value={loadWeight}
+  onChange={(e) => setLoadWeight(e.target.value.replace(/\D/g, ""))}
+/>
           <button onClick={findRoutes} disabled={loading}>
             {loading ? "Analysing Routes and Weather..." : "Find Safest Routes"}
           </button>
