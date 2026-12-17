@@ -1,6 +1,8 @@
 import { useState } from "react";
 import "./App.css";
 import RouteMap from "./RouteMap";
+const API_BASE_URL =
+   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
 
 function calculateRouteScore(route) {
@@ -106,7 +108,7 @@ const recommendedRoute =
 
     try {
       const originResponse = await fetch(
-  `http://127.0.0.1:8000/api/search-location/?q=${encodeURIComponent(origin)}`
+  `${API_BASE_URL}/api/search-location/?q=${encodeURIComponent(origin)}`
 );
 
 const originData = await originResponse.json();
@@ -121,7 +123,7 @@ if (!originResponse.ok || originData.status !== "success") {
       await new Promise((resolve) => setTimeout(resolve, 1100));
 
       const destinationResponse = await fetch(
-  `http://127.0.0.1:8000/api/search-location/?q=${encodeURIComponent(destination)}`
+  `${API_BASE_URL}/api/search-location/?q=${encodeURIComponent(destination)}`
 );
 
 const destinationData = await destinationResponse.json();
@@ -159,7 +161,7 @@ if (!destinationResponse.ok || destinationData.status !== "success") {
       setRoutes(generatedRoutes);
 
       const analysisResponse = await fetch(
-        "http://127.0.0.1:8000/api/analyze-routes/",
+        `${API_BASE_URL}/api/analyze-routes/`,
         {
           method: "POST",
           headers: {
