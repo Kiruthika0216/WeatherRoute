@@ -8,10 +8,8 @@ import {
   useMap,
 } from "react-leaflet";
 
-import L from "leaflet";
+import { HeatLayer } from "leaflet.heat";
 import "leaflet/dist/leaflet.css";
-
-
 import { useEffect, Fragment } from "react";
 
 const routeColors = ["blue", "green", "orange"];
@@ -25,11 +23,12 @@ const riskColors = {
   Unknown: "gray",
 };
 
+// Heatmap intensity for each risk level
 const riskIntensity = {
-  Low: 0.2,
-  Moderate: 0.4,
-  High: 0.6,
-  Severe: 0.8,
+  Low: 0.03,
+  Moderate: 0.25,
+  High: 0.5,
+  Severe: 0.75,
   "No Travel": 1.0,
 };
 
@@ -71,57 +70,67 @@ function getForecastAtHour(checkpoint, selectedHour) {
 }
 
 function WeatherHeatmap({ weatherResults, forecastHour }) {
-  return (
-    <Fragment>
-      {weatherResults.map((routeResult, routeIndex) =>
-        (routeResult.analysis?.checkpoints || []).map(
-          (checkpoint, index) => {
-            const latitude = Number(checkpoint.latitude);
-            const longitude = Number(checkpoint.longitude);
+  const map = useMap();
 
-            if (
-              !Number.isFinite(latitude) ||
-              !Number.isFinite(longitude)
-            ) {
-              return null;
-            }
+  useEffect(() => {
+    if (!map || weatherResults.length === 0) return;
 
-            const forecast = getForecastAtHour(
-              checkpoint,
-              forecastHour
-            );
+    const heatPoints = [];
 
-            const risk =
-              forecast?.overall_risk ||
-              checkpoint.overall_risk ||
-              "Unknown";
+    weatherResults.forEach((routeResult) => {
+      (routeResult.analysis?.checkpoints || []).forEach((checkpoint) => {
+        const latitude = Number(checkpoint.latitude);
+        const longitude = Number(checkpoint.longitude);
 
-            const intensity = riskIntensity[risk];
+        if (
+          !Number.isFinite(latitude) ||
+          !Number.isFinite(longitude)
+        ) {
+          return;
+        }
 
-            if (intensity === undefined) return null;
+        const forecast = getForecastAtHour(checkpoint, forecastHour);
 
-            const color = riskColors[risk] || "gray";
+        const risk =
+          forecast?.overall_risk ??
+          forecast?.risk?.overall_risk ??
+          checkpoint.overall_risk ??
+          "Unknown";
 
-            return (
-              <Circle
-                key={`${routeIndex}-${index}-heat`}
-                center={[latitude, longitude]}
-                radius={35000}
-                pathOptions={{
-                  color: color,
-                  fillColor: color,
-                  fillOpacity: 0.12 + intensity * 0.12,
-                  opacity: 0.25,
-                  weight: 1,
-                }}
-              />
-            );
-          }
-        )
-      )}
-    </Fragment>
-  );
+        const intensity = riskIntensity[risk];
+
+        if (intensity === undefined) return;
+
+        heatPoints.push([latitude, longitude, intensity]);
+      });
+    });
+
+    const heatLayer = new HeatLayer(heatPoints, {
+  radius: 20,
+  blur: 15,
+  maxZoom: 12,
+  max: 1,
+  minOpacity: 0.2,
+      gradient: {
+        0.0: "green",
+        0.15: "green",
+        0.35: "yellow",
+        0.55: "orange",
+        0.75: "red",
+        1.0: "darkred",
+      },
+    });
+
+    heatLayer.addTo(map);
+
+    return () => {
+      map.removeLayer(heatLayer);
+    };
+  }, [map, weatherResults, forecastHour]);
+
+  return null;
 }
+
 function RouteMap({
   routes = [],
   weatherResults = [],
@@ -146,7 +155,6 @@ function RouteMap({
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        {/* Weather heatmap */}
         <WeatherHeatmap
           weatherResults={weatherResults}
           forecastHour={forecastHour}
@@ -181,12 +189,12 @@ function RouteMap({
               );
 
               const risk =
-                selectedForecast?.overall_risk ||
-                checkpoint.overall_risk ||
+                selectedForecast?.overall_risk ??
+                selectedForecast?.risk?.overall_risk ??
+                checkpoint.overall_risk ??
                 "Unknown";
 
               const weather = selectedForecast?.weather;
-
               const markerColor = riskColors[risk] || "gray";
 
               return (
@@ -230,11 +238,20 @@ function RouteMap({
                       <br />
                       Risk: {risk}
                       <br />
-                      Wind: {weather?.wind_mph ?? checkpoint.weather?.wind_mph ?? "Unavailable"} mph
+                      Wind:{" "}
+                      {weather?.wind_mph ??
+                        checkpoint.weather?.wind_mph ??
+                        "Unavailable"}{" "}
+                      mph
                       <br />
-                      Rain: {weather?.rain_in_per_hour ?? checkpoint.weather?.rain_in_per_hour ?? "Unavailable"} in/hr
+                      Rain:{" "}
+                      {weather?.rain_in_per_hour ??
+                        checkpoint.weather?.rain_in_per_hour ??
+                        "Unavailable"}{" "}
+                      in/hr
                       <br />
-                      Forecast time: {selectedForecast?.time || "Unavailable"}
+                      Forecast time:{" "}
+                      {selectedForecast?.time || "Unavailable"}
                     </Popup>
                   </CircleMarker>
                 </Fragment>
