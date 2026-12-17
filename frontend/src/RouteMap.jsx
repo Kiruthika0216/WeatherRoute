@@ -10,7 +10,7 @@ import {
 
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import "leaflet.heat";
+
 
 import { useEffect, Fragment } from "react";
 
@@ -71,72 +71,57 @@ function getForecastAtHour(checkpoint, selectedHour) {
 }
 
 function WeatherHeatmap({ weatherResults, forecastHour }) {
-  const map = useMap();
+  return (
+    <Fragment>
+      {weatherResults.map((routeResult, routeIndex) =>
+        (routeResult.analysis?.checkpoints || []).map(
+          (checkpoint, index) => {
+            const latitude = Number(checkpoint.latitude);
+            const longitude = Number(checkpoint.longitude);
 
-  useEffect(() => {
-    // Create a separate pane below route lines and markers.
-    if (!map.getPane("heatmapPane")) {
-      map.createPane("heatmapPane");
-      map.getPane("heatmapPane").style.zIndex = 350;
-    }
+            if (
+              !Number.isFinite(latitude) ||
+              !Number.isFinite(longitude)
+            ) {
+              return null;
+            }
 
-    const heatPoints = [];
+            const forecast = getForecastAtHour(
+              checkpoint,
+              forecastHour
+            );
 
-    weatherResults.forEach((routeResult) => {
-      const checkpoints = routeResult.analysis?.checkpoints || [];
+            const risk =
+              forecast?.overall_risk ||
+              checkpoint.overall_risk ||
+              "Unknown";
 
-      checkpoints.forEach((checkpoint) => {
-        const latitude = Number(checkpoint.latitude);
-        const longitude = Number(checkpoint.longitude);
+            const intensity = riskIntensity[risk];
 
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-          return;
-        }
+            if (intensity === undefined) return null;
 
-        const forecast = getForecastAtHour(checkpoint, forecastHour);
+            const color = riskColors[risk] || "gray";
 
-        const risk =
-          forecast?.overall_risk ||
-          checkpoint.overall_risk ||
-          "Unknown";
-
-        const intensity = riskIntensity[risk];
-
-        // Do not show invented heatmap values for missing weather.
-        if (intensity === undefined) return;
-
-        heatPoints.push([latitude, longitude, intensity]);
-      });
-    });
-
-    if (heatPoints.length > 0) {
-      const heatLayer = L.heatLayer(heatPoints, {
-        pane: "heatmapPane",
-        radius: 35,
-        blur: 25,
-        maxZoom: 10,
-        max: 1,
-        minOpacity: 0.25,
-        gradient: {
-          0.2: "green",
-          0.4: "yellow",
-          0.6: "orange",
-          0.8: "red",
-          1.0: "darkred",
-        },
-      });
-
-      heatLayer.addTo(map);
-
-      return () => {
-        map.removeLayer(heatLayer);
-      };
-    }
-  }, [map, weatherResults, forecastHour]);
-
-  return null;
+            return (
+              <Circle
+                key={`${routeIndex}-${index}-heat`}
+                center={[latitude, longitude]}
+                radius={35000}
+                pathOptions={{
+                  color: color,
+                  fillColor: color,
+                  fillOpacity: 0.12 + intensity * 0.12,
+                  opacity: 0.25,
+                  weight: 1,
+                }}
+              />
+            );
+          }
+        )
+      )}
+    </Fragment>
+  );
 }
-
 function RouteMap({
   routes = [],
   weatherResults = [],
