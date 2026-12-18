@@ -17,6 +17,7 @@ def health_check(request):
         "project": "WeatherRoute"
     })
 
+
 @require_GET
 def search_location(request):
     query = request.GET.get("q", "").strip()
@@ -43,9 +44,24 @@ def search_location(request):
 
         response.raise_for_status()
 
+        try:
+            locations = response.json()
+        except requests.exceptions.JSONDecodeError:
+            print("NOMINATIM STATUS:", response.status_code)
+            print("NOMINATIM CONTENT TYPE:", response.headers.get("Content-Type"))
+            print("NOMINATIM RESPONSE:", repr(response.text[:500]))
+
+            return JsonResponse({
+                "status": "error",
+                "message": "Nominatim returned invalid JSON.",
+                "http_status": response.status_code,
+                "content_type": response.headers.get("Content-Type"),
+                "response_preview": response.text[:500]
+            }, status=502)
+
         return JsonResponse({
             "status": "success",
-            "results": response.json()
+            "results": locations
         })
 
     except requests.RequestException as error:
@@ -53,7 +69,6 @@ def search_location(request):
             "status": "error",
             "message": f"Location search failed: {error}"
         }, status=502)
-
 
 @require_GET
 def route_test(request):
