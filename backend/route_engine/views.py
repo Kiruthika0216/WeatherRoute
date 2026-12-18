@@ -19,6 +19,7 @@ def health_check(request):
 
 
 @require_GET
+
 def search_location(request):
     query = request.GET.get("q", "").strip()
 
@@ -30,41 +31,44 @@ def search_location(request):
 
     try:
         response = requests.get(
-            "https://nominatim.openstreetmap.org/search",
+            "https://geocoding-api.open-meteo.com/v1/search",
             params={
-                "format": "json",
-                "q": query,
-                "limit": 1
-            },
-            headers={
-                "User-Agent": "WeatherRoute/1.0 (truck routing project)"
+                "name": query,
+                "count": 5,
+                "language": "en",
+                "format": "json"
             },
             timeout=15
         )
 
         response.raise_for_status()
+        data = response.json()
 
-        try:
-            locations = response.json()
-        except requests.exceptions.JSONDecodeError:
-            print("NOMINATIM STATUS:", response.status_code)
-            print("NOMINATIM CONTENT TYPE:", response.headers.get("Content-Type"))
-            print("NOMINATIM RESPONSE:", repr(response.text[:500]))
+        locations = []
 
-            return JsonResponse({
-                "status": "error",
-                "message": "Nominatim returned invalid JSON.",
-                "http_status": response.status_code,
-                "content_type": response.headers.get("Content-Type"),
-                "response_preview": response.text[:500]
-            }, status=502)
+        for item in data.get("results", []):
+            parts = [
+                item.get("name"),
+                item.get("admin1"),
+                item.get("country")
+            ]
+
+            locations.append({
+                "place_id": item.get("id"),
+                "lat": str(item.get("latitude")),
+                "lon": str(item.get("longitude")),
+                "display_name": ", ".join(
+                    dict.fromkeys(p for p in parts if p)
+                ),
+                "type": item.get("feature_code", "place")
+            })
 
         return JsonResponse({
             "status": "success",
             "results": locations
         })
 
-    except requests.RequestException as error:
+    except (requests.RequestException, ValueError) as error:
         return JsonResponse({
             "status": "error",
             "message": f"Location search failed: {error}"
